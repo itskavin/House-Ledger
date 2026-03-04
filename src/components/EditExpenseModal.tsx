@@ -1,0 +1,163 @@
+'use client';
+
+import { useState } from 'react';
+import { dbOperations } from '@/lib/db';
+import { Expense } from '@/lib/types';
+import { X, Loader2 } from 'lucide-react';
+
+interface Props {
+  expense: Expense;
+  categories: string[];
+  onClose: () => void;
+  onUpdated: (expense: Expense) => void;
+}
+
+export default function EditExpenseModal({ expense, categories, onClose, onUpdated }: Props) {
+  const [form, setForm] = useState({
+    amount: expense.amount.toString(),
+    category: expense.category,
+    description: expense.description,
+    date: expense.date.split('T')[0],
+    notes: expense.notes || '',
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const set = (key: string, value: string) => setForm((prev) => ({ ...prev, [key]: value }));
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const amount = parseFloat(form.amount);
+    if (!amount || !form.category || !form.description || !form.date) {
+      setError('Please fill in all required fields');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const updated = await dbOperations.updateExpense(
+        expense.id,
+        amount,
+        form.category,
+        form.description,
+        new Date(form.date).toISOString(),
+        form.notes || undefined
+      );
+      onUpdated({ ...expense, ...updated });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to update expense');
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 sticky top-0 bg-white z-10">
+          <h2 className="font-semibold text-slate-900">Edit Expense</h2>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 transition">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Amount ($) <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="number"
+                value={form.amount}
+                onChange={(e) => set('amount', e.target.value)}
+                placeholder="0.00"
+                min="0.01"
+                step="0.01"
+                className="w-full px-4 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-300"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Category <span className="text-red-500">*</span>
+              </label>
+              <select
+                value={form.category}
+                onChange={(e) => set('category', e.target.value)}
+                className="w-full px-4 py-2.5 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-300"
+              >
+                <option value="">Select...</option>
+                {categories.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Description <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={form.description}
+              onChange={(e) => set('description', e.target.value)}
+              placeholder="e.g., Concrete mix for foundation"
+              className="w-full px-4 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-300"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Date <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="date"
+              value={form.date}
+              onChange={(e) => set('date', e.target.value)}
+              className="w-full px-4 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-300"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Notes <span className="text-slate-400">(optional)</span>
+            </label>
+            <textarea
+              value={form.notes}
+              onChange={(e) => set('notes', e.target.value)}
+              rows={2}
+              placeholder="Any additional details..."
+              className="w-full px-4 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-300 resize-none"
+            />
+          </div>
+
+          {error && <p className="text-red-500 text-sm">{error}</p>}
+
+          <div className="flex gap-3 pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 border border-slate-200 text-slate-700 py-2.5 rounded-lg text-sm hover:bg-slate-50 transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex-1 bg-slate-900 text-white py-2.5 rounded-lg text-sm hover:bg-slate-700 disabled:opacity-50 transition flex items-center justify-center gap-2"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                'Save Changes'
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
